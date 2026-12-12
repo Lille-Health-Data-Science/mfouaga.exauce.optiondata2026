@@ -37,7 +37,17 @@ Votre DAG vient d'être créé, il est en pause. Vous l'activez le **jeudi 3 dé
 (heure de Paris). Quelles exécutions le scheduler lance-t-il aussitôt ? Donnez leur `logical_date` et le jour d'export
 que chacune traite. Quand aura lieu l'exécution suivante ?
 
-Réponse :
+Réponse : 
+
+Le DAG est planifié tous les jours à 21 h 45, heure de Paris (CronTriggerTimetable), avec start_date le
+30/11/2026, catchup=True et max_active_runs=1. Activé le jeudi 3 décembre à 10 h, le scheduler lance aussitôt,
+une par une, les exécutions dont l'heure est déjà passée :
+- logical_date 2026-11-30 21:45 (Paris) → export du 30/11 ;
+- logical_date 2026-12-01 21:45 → export du 01/12 ;
+- logical_date 2026-12-02 21:45 → export du 02/12.
+Avec CronTriggerTimetable (Airflow 3), la logical_date est l'heure de déclenchement, et la convention « jour »
+de ma fiche fait traiter l'export de cette même date. L'exécution suivante aura lieu le jeudi 3 décembre à
+21 h 45 (export du 03/12), puis la dernière le vendredi 4 décembre à 21 h 45 (end_date).
 
 ## B-2 · Rejouer un jour
 
@@ -46,6 +56,16 @@ dans l'index, et comment votre tâche `indexer` l'évite-t-elle ? Pourquoi les e
 en parallèle ?
 
 Réponse :
+
+Rejouer le 3 décembre après les cinq jours pourrait créer des doublons dans l'index et surtout réintroduire un
+compte rendu du 3 décembre qui a été remplacé depuis par un document du 4 (R6) : l'index ne correspondrait plus
+aux documents en vigueur. La tâche `indexer` est idempotente : chaque document est indexé avec son identifiant
+FHIR comme `_id`, donc le réindexer écrase la même entrée au lieu d'en ajouter une ; elle ne réindexe pas un
+document qu'un autre a remplacé (elle relit tous les remplacements connus dans travail/) et supprime les
+documents remplacés. Le total de l'index ne change donc pas après le rejeu (vérifié dans controles.ndjson).
+Les exécutions ne doivent pas tourner en parallèle (max_active_runs=1) car l'ordre des jours compte : un
+remplacement du jour J+1 doit s'appliquer après l'indexation du jour J ; en parallèle, un document remplacé
+pourrait être réécrit après son remplaçant, et deux exécutions écriraient en même temps dans le même index.
 
 ## C-1 · Lire les résultats
 
