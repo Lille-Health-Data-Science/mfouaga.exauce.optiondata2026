@@ -36,6 +36,7 @@ def alerter(context):
     with open(RENDU / "alertes.log", "a", encoding="utf-8") as f:
         f.write(message + "\n")
 
+
 # B3
 @dag(dag_id="atelier_cr",
      schedule=CronTriggerTimetable("45 21 * * *", timezone=PARIS),     # tous les jours à 21 h 45, heure de Paris

@@ -67,6 +67,8 @@ Les exécutions ne doivent pas tourner en parallèle (max_active_runs=1) car l'o
 remplacement du jour J+1 doit s'appliquer après l'indexation du jour J ; en parallèle, un document remplacé
 pourrait être réécrit après son remplaçant, et deux exécutions écriraient en même temps dans le même index.
 
+vérifié dans controles.ndjson : 427 documents dans l'index après l'exécution du 4 décembre, et toujours 427 après le rejeu du 3 décembre, essai 2
+
 ## C-1 · Lire les résultats
 
 (a) Votre analyseur `fr_medical` transforme « L'exacerbation de la bronchopneumopathie a été traitée » en une liste de termes (clé `analyse` de
