@@ -201,5 +201,41 @@
         ]
       }
     }
+  },
+  "D": {
+    "documents": 427,
+    "statuts": {
+      "affirme": 103,
+      "nie": 60,
+      "familial": 45,
+      "hypothese": 13,
+      "absent": 206
+    },
+    "affirmes_service": 29,
+    "mot_cle_precision": 0.531,
+    "mot_cle_rappel": 1.0,
+    "nlp_precision": 1.0,
+    "nlp_rappel": 1.0,
+    "faux_positifs_mot_cle": [
+      "CR13159",
+      "CR16794",
+      "CR21896",
+      "CR23782",
+      "CR31995",
+      "CR37254",
+      "CR45355",
+      "CR49020",
+      "CR55267",
+      "CR57769",
+      "CR66625",
+      "CR68537",
+      "CR86249",
+      "CR93988",
+      "CR99649"
+    ],
+    "erreurs_nlp": [],
+    "patients_affirmes": 61,
+    "patients_non_codes": 30,
+    "taux_non_codes": 0.492
   }
 }

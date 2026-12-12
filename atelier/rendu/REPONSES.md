@@ -22,14 +22,16 @@ Citez pour chacun la règle du sujet (R1 à R6) et ce que vous avez observé dan
 
 Réponse :
 
-- **CR20839 :** Ce document est remplacé par le document **CR33621** dans l'export du 30/11/2026. La ressource
-  CR33621 contient `relatesTo` avec le code `replaces` et la référence `DocumentReference/CR20839`. Selon la règle
-  **R6**, CR33621 est un document valide et CR20839 sort des comptes rendus en vigueur.
+- **CR20839 :** document valide de l'export du 30/11/2026 (patient P0162, Médecine interne, LOINC 11506-3),
+  mais il sort des comptes rendus en vigueur selon la règle **R6** : le même jour, le document **CR33621**
+  (même patient, même type, même texte « Bilan de surpoids… ») contient `relatesTo` de code `replaces` vers
+  `DocumentReference/CR20839`. CR33621 est compté comme remplacement et reste en vigueur ; CR20839 est retiré
+  de la base et de l'index (0 résultat pour cet identifiant dans `cr_brut`, 1 pour CR33621).
 
-- **CR71899 :** Ce document est conservé dans les documents en vigueur. Il apparaît dans l'export du 03/12/2026
-  avec le statut `current`, le `docStatus` `final`, un patient connu du référentiel (P9879) et une pièce jointe
-  contenant le texte du compte rendu. Il passe donc les règles **R1 à R5**, et aucun document ultérieur ne le
-  remplace (R6).
+- **CR71899 :** rejeté (motif `patient_inconnu`) selon la règle **R3**. Dans l'export du 03/12/2026, ligne 58,
+  la ressource est un JSON valide (R1) et n'est pas annulée (R2), mais son `subject.reference` pointe vers
+  `Patient/P9879`, absent du référentiel `Patient.ndjson`. Il est donc écarté avant les règles R4 à R6 et
+  n'apparaît ni dans les documents valides ni dans l'index.
 
 ## B-1 · Prévoir les exécutions
 
@@ -105,3 +107,22 @@ phrase en cause. (b) Donnez-en un que EDS-NLP classe mal, si vous en trouvez un,
 imposeraient des données de santé réelles ?
 
 Réponse :
+
+(a) CR13159 : « Pas d'accident vasculaire cérébral. » La recherche par mot-clé compte ce compte rendu parce que
+l'expression « accident vasculaire cérébral » y figure, alors que la mention est niée : le patient n'a pas la
+pathologie (le médecin l'a annoté « non »). C'est l'un des 15 faux positifs du mot-clé sur les 40 documents
+annotés, d'où sa précision de 0,531 (rappel 1,0) ; CR16794 (« Absence d'accident vasculaire cérébral. ») est
+dans le même cas.
+
+(b) Sur les 40 comptes rendus annotés, je n'ai trouvé aucune erreur d'EDS-NLP (précision et rappel de 1,0 :
+la liste `erreurs_nlp` est vide). Les données étant fictives et rédigées avec des tournures simples, les règles de
+négation (« pas de », « absence de »), d'antécédents familiaux et d'hypothèse les reconnaissent toutes. Sur des
+comptes rendus réels, il se tromperait plus probablement sur des négations éloignées du terme, des formulations
+non prévues (« AVC éliminé », « AVC écarté »), des abréviations ou fautes non couvertes par les formes, ou des
+antécédents personnels anciens comptés comme affirmés.
+
+(c) Avant d'utiliser la cohorte (61 patients affirmés, dont 30 sans diagnostic I63/I64 codé, soit 49,2 %), je
+vérifierais sur un échantillon plus large relu par des médecins la précision et le rappel d'EDS-NLP, la
+complétude des exports (rejets, patients inconnus) et la qualité du codage des Condition. Avec des données réelles,
+il faudrait une base légale RGPD et une conformité CNIL, l'information des patients, un hébergement HDS sécurisé,
+la sécurité OpenSearch activée (authentification, chiffrement, traçabilité), et la pseudonymisation des données.
