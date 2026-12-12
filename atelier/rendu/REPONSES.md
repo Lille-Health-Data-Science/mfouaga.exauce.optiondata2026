@@ -62,12 +62,12 @@ compte rendu du 3 décembre qui a été remplacé depuis par un document du 4 (R
 aux documents en vigueur. La tâche `indexer` est idempotente : chaque document est indexé avec son identifiant
 FHIR comme `_id`, donc le réindexer écrase la même entrée au lieu d'en ajouter une ; elle ne réindexe pas un
 document qu'un autre a remplacé (elle relit tous les remplacements connus dans travail/) et supprime les
-documents remplacés. Le total de l'index ne change donc pas après le rejeu (vérifié dans controles.ndjson).
+documents remplacés. Le total de l'index ne change donc pas après le rejeu : dans controles.ndjson, 427 documents sont indexés après l'exécution du 4 décembre, et toujours 427 après le rejeu du 3 décembre (essai 2), égal à l'attendu.
 Les exécutions ne doivent pas tourner en parallèle (max_active_runs=1) car l'ordre des jours compte : un
 remplacement du jour J+1 doit s'appliquer après l'indexation du jour J ; en parallèle, un document remplacé
 pourrait être réécrit après son remplaçant, et deux exécutions écriraient en même temps dans le même index.
 
-vérifié dans controles.ndjson : 427 documents dans l'index après l'exécution du 4 décembre, et toujours 427 après le rejeu du 3 décembre, essai 2
+
 
 ## C-1 · Lire les résultats
 
@@ -76,6 +76,26 @@ vérifié dans controles.ndjson : 427 documents dans l'index après l'exécution
 (b) Expliquez l'écart entre `q4_brut` et `q4_fr`, puis pourquoi `q1` est plus grand que `q2`.
 
 Réponse :
+
+(a) L'analyseur `fr_medical` donne : ['exacerb', 'bronchopneumopath', 'a', 'ete', 'trait'].
+- Découpage standard : « L'exacerbation », « de », « la », « bronchopneumopathie », « a », « été », « traitée ».
+- Élision : l'article « L' » est retiré de « L'exacerbation ».
+- Minuscules : tous les mots passent en minuscules.
+- Mots vides français : « de » et « la » sont supprimés ; « a » et « été » sont conservés car ils ne figurent
+  pas dans la liste `_french_` utilisée.
+- asciifolding : les accents disparaissent (« été » → « ete », « traitée » → « traitee »).
+- Racinisation light_french : « exacerbation » → « exacerb », « bronchopneumopathie » → « bronchopneumopath »,
+  « traitee » → « trait » (suppression des suffixes et de la marque du féminin/participe).
+
+(b) q4_brut = 20 contre q4_fr = 221 : sur `cr_brut`, l'analyseur standard ne retrouve que les comptes rendus
+contenant littéralement le sigle « AVC ». Sur `cr_avc`, l'analyseur de recherche applique la ligne de synonymes :
+« AVC » est développé en « accident vasculaire cérébral » et « infarctus cérébral » (voir `analyse_recherche`),
+et la racinisation et la suppression des accents rapprochent les variantes. Le rappel passe ainsi de 20 à 221
+documents (autant que q5_total : sur mon index, le sigle et la forme longue retrouvent les mêmes documents).
+q1 = 157 est plus grand que q2 = 47 car `match` combine les mots par un OU : un seul des mots « accident »,
+« vasculaire » ou « cérébral » suffit, n'importe où dans le texte. `match_phrase` exige l'expression exacte,
+les trois mots consécutifs et dans l'ordre. Tout document de q2 est donc aussi dans q1, mais pas l'inverse.
+
 
 ## D-1 · Regard critique
 

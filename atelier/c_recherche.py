@@ -6,30 +6,60 @@ Si votre partie B n'a pas rempli l'index brut :  python reprise/charger_reprise.
 from commun import INDEX_BRUT, client, enregistrer
 
 # C1 : les paramètres de VOTRE fiche MISSION.md
-INDEX_FR = None           # le nom de votre index
-NOM = None                # la forme longue de votre pathologie
-ABREVIATION = None
-SYNONYMES = []            # une seule ligne : les formes équivalentes, séparées par des virgules
-SERVICE = None            # le service de la requête Q3
-DATE_SEUIL = None         # la date de la requête Q3
-PHRASE = None             # la phrase à analyser
+INDEX_FR = "cr_avc"
+NOM = "accident vasculaire cérébral"
+ABREVIATION = "AVC"
+SYNONYMES = ["accident vasculaire cérébral, avc, infarctus cérébral"]
+SERVICE = "Urgences"
+DATE_SEUIL = "2026-12-03"
+PHRASE = "L'exacerbation de la bronchopneumopathie a été traitée"
 
-# C2 : réglages et mapping de l'index (voir le sujet : analyseurs fr_medical et fr_medical_recherche)
+# C2 : réglages et mapping de l'index
 REGLAGES = {
     "settings": {"number_of_shards": 1, "number_of_replicas": 0, "analysis": {
-        "filter": {},
-        "analyzer": {},
+        "filter": {
+            "fr_elision": {"type": "elision", "articles_case": True,
+                           "articles": ["l", "m", "t", "qu", "n", "s", "j", "d", "c",
+                                        "jusqu", "quoiqu", "lorsqu", "puisqu"]},
+            "fr_stop": {"type": "stop", "stopwords": "_french_"},
+            "fr_stemmer": {"type": "stemmer", "language": "light_french"},
+            "fr_synonymes": {"type": "synonym_graph", "synonyms": SYNONYMES},
+        },
+        "analyzer": {
+            "fr_medical": {"type": "custom", "tokenizer": "standard",
+                           "filter": ["fr_elision", "lowercase", "fr_stop", "asciifolding", "fr_stemmer"]},
+            "fr_medical_recherche": {"type": "custom", "tokenizer": "standard",
+                                     "filter": ["fr_elision", "lowercase", "fr_synonymes", "fr_stop",
+                                                "asciifolding", "fr_stemmer"]},
+        },
     }},
-    "mappings": {"properties": {}},
+    "mappings": {"properties": {
+        "id": {"type": "keyword"}, "patient_id": {"type": "keyword"}, "service": {"type": "keyword"},
+        "type_code": {"type": "keyword"}, "sexe": {"type": "keyword"}, "remplace": {"type": "keyword"},
+        "statut": {"type": "keyword"}, "date": {"type": "date"}, "age": {"type": "integer"},
+        "texte": {"type": "text", "analyzer": "fr_medical", "search_analyzer": "fr_medical_recherche"},
+    }},
 }
 
-# C3 : les requêtes (corps JSON complets, clé "query" comprise). Voir le sujet pour l'énoncé de chacune.
-Q1 = None      # match sur la forme longue
-Q2 = None      # la même, en expression exacte
-Q3 = None      # expression exacte + service + date, sans que le service ni la date ne modifient le score
-Q4 = None      # match sur l'abréviation
-Q5 = None      # expression exacte + agrégations nommées par_service, age_moyen, patients, par_jour
-Q6 = None      # le compte rendu le plus récent qui contient l'expression (à date égale : plus petit identifiant)
+# C3 : les requêtes
+Q1 = {"query": {"match": {"texte": NOM}}}
+Q2 = {"query": {"match_phrase": {"texte": NOM}}}
+Q3 = {"query": {"bool": {
+    "must": [{"match_phrase": {"texte": NOM}}],
+    "filter": [{"term": {"service": SERVICE}}, {"range": {"date": {"gte": DATE_SEUIL}}}],
+}}}
+Q4 = {"query": {"match": {"texte": ABREVIATION}}}
+Q5 = {"size": 0, "track_total_hits": True,
+      "query": {"match_phrase": {"texte": NOM}},
+      "aggs": {
+          "par_service": {"terms": {"field": "service", "size": 20}},
+          "age_moyen": {"avg": {"field": "age"}},
+          "patients": {"cardinality": {"field": "patient_id"}},
+          "par_jour": {"date_histogram": {"field": "date", "calendar_interval": "day",
+                                          "time_zone": "Europe/Paris"}},
+      }}
+Q6 = {"size": 1, "query": {"match_phrase": {"texte": NOM}},
+      "sort": [{"date": "desc"}, {"id": "asc"}]}
 
 
 def creer_index_fr(os_):
@@ -37,7 +67,9 @@ def creer_index_fr(os_):
     if os_.indices.exists(index=INDEX_FR):
         os_.indices.delete(index=INDEX_FR)
     os_.indices.create(index=INDEX_FR, body=REGLAGES)
-    raise NotImplementedError("C4 : recopier les documents de l'index brut vers INDEX_FR (API _reindex), puis rafraîchir")
+    os_.reindex(body={"source": {"index": INDEX_BRUT}, "dest": {"index": INDEX_FR}},
+                wait_for_completion=True, refresh=True)
+    os_.indices.refresh(index=INDEX_FR)
     return os_.count(index=INDEX_FR)["count"]
 
 
