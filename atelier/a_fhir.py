@@ -22,22 +22,8 @@ def _ref_id(ref):
 def _patient_id(r):
     return _ref_id((r.get("subject") or {}).get("reference"))
 
-
 def _service(r):
-    """Cherche le service dans context.practiceSetting (puis quelques emplacements de secours)."""
-    ctx = r.get("context") or {}
-    ps = ctx.get("practiceSetting") or {}
-    for cod in ps.get("coding") or []:
-        if cod.get("display"):
-            return cod["display"]
-    if ps.get("text"):
-        return ps["text"]
-    for cod in ps.get("coding") or []:
-        if cod.get("code"):
-            return cod["code"]
-    cust = r.get("custodian") or {}
-    return cust.get("display")
-
+    return ((r.get("context") or {}).get("practiceSetting") or {}).get("text")
 
 def _remplace(r):
     for rel in r.get("relatesTo") or []:
